@@ -90,7 +90,7 @@ deleting it. CI runs both forms. The catalog is not yet consumed by firmware; th
 
 ### Checkpoint/DTC core (implemented, host-tested, not yet wired)
 
-`diagnostic_core.h/.c` in the diagnostics component: plain C, caller-owned bounded storage (32-event ring, 16 DTC
+`diagnostic_core.h/.c` in the diagnostics component: plain C, caller-owned bounded storage (64-event ring, 16 DTC
 slots, 12-byte numeric context), no heap, no I/O, and no include of Logger, console, GMR, GUI, storage or BSP, so it
 works before any other service and does not depend on successful console output. A checkpoint is progress and enters
 the event ring; a DTC is deduplicated by ID with a saturating count, first/last occurrence stamps (boot identity plus
@@ -124,6 +124,22 @@ brownout resets; every other reset reason (external pin, deep sleep, USB, unknow
 previous run is not trusted. Whether RTC memory really survives each mapped reset, and that the first boot after
 flashing is classified sensibly, are target checks that have not been run. BSP and Graphics internal traces move in
 the next increment, behind an injected sink so they do not depend on Diagnostics directly.
+
+### Startup migration, part 2: BSP and Graphics traces (implemented)
+
+`hmi_startup_trace.h` (BSP public header) is a neutral progress hook: `hmi_startup_trace(id)` calls an installed sink
+and does nothing without one. It knows nothing about Diagnostics, Logger or storage, so the BSP never depends on a
+service that may itself need the BSP (diagnostic persistence will later use BSP storage). System Manager installs a
+sink that records each step as a checkpoint before graphics starts. Each step is traced immediately before it runs,
+so after a hang or reset the last retained checkpoint names the step that did not finish.
+
+The BSP traces the panel driver, panel init, touch I2C, the touch reset sequence (including the point where USB
+routing may change), the GT911 controller and the backlight (group 02, 14 steps). Graphics traces the LCD/touch
+request, adapter init, display and touch registration, adapter task start, the startup lock and the backlight
+(group 03, 13 steps). System Manager adds `SYS_UI_CREATE_BEGIN/DONE`. The existing ESP_LOG lines are unchanged. A
+unit test keeps the trace header identical to the catalog and every trace used at a call site. The event ring is now
+64 entries so a normal boot fits. Whether the traced sequence matches what the board does (and whether it helps with
+#54) is a hardware observation that has not been made.
 
 ## Verification boundary
 

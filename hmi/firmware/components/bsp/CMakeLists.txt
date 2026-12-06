@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "display_touch/waveshare_rgb_lcd_port.c" "display_touch/board_pins.c"
+    SRCS "display_touch/waveshare_rgb_lcd_port.c" "display_touch/board_pins.c" "display_touch/hmi_startup_trace.c"
          "storage/storage_port.c" "storage/storage_nvs.c"
          "time/time_port.c" "time/time_esp.c"
     INCLUDE_DIRS "display_touch" "storage" "time"

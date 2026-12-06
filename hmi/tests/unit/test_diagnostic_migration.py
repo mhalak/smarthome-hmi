@@ -89,8 +89,11 @@ class Producers(unittest.TestCase):
         self.assertEqual(produced, set(mapping))
 
     def test_startup_checkpoints_are_ordered(self):
-        order = [m for m in re.findall(r"hmi_dcore_checkpoint\(core,HMI_DID_([A-Z_]+)\)", self.text)]
+        start = self.text[self.text.index("void system_manager_start"):]
+        order = re.findall(r"hmi_dcore_checkpoint\(core,HMI_DID_([A-Z_]+)\)", start)
         self.assertEqual(order, ["SYS_STARTUP_BEGIN", "SYS_GRAPHICS_START", "SYS_STARTUP_COMPLETE"])
+        ui = self.text[self.text.index("static bool create_ui"):self.text.index("void system_manager_start")]
+        self.assertEqual(re.findall(r"HMI_DID_([A-Z_]+)", ui), ["SYS_UI_CREATE_BEGIN", "SYS_UI_CREATE_DONE"])
 
     def test_core_is_initialized_before_system_manager(self):
         main = MAIN.read_text(encoding="utf-8")

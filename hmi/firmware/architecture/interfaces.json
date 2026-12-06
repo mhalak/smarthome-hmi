@@ -29,6 +29,10 @@
     {
       "header": "gmr/include/gmr_types.h",
       "reason": "shared GMR value types"
+    },
+    {
+      "header": "bsp/display_touch/hmi_startup_trace.h",
+      "reason": "neutral startup progress hook; contract in early-diagnostics.md, installed by System Manager"
     }
   ],
   "interfaces": [

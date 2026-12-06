@@ -38,6 +38,7 @@ static int apply_manifest(void *ctx,uint64_t revision,const uint8_t *data,size_t
 #include "esp_check.h"
 #include "esp_log.h"
 #include "graphics_port.h"
+#include "hmi_startup_trace.h"
 #include "hmi_board_pins.h"
 #include "diagnostics_manager.h"
 #include "diagnostic_core_esp.h"
@@ -60,6 +61,12 @@ static bool monotonic_ms(uint64_t *out)
 static hmi_diag_status_t status;
 static hmi_diagnostics_t *diag;
 static hmi_dcore_t *core;
+/* BSP and Graphics report progress through the neutral trace hook; each step becomes a checkpoint. */
+static void trace_to_core(void *context,uint32_t id)
+{
+    (void)context;
+    (void)hmi_dcore_checkpoint(core,id);
+}
 /* Mirror a legacy report into the stable-ID core; the legacy report stays the source for the health view. */
 static void fault_detail(hmi_diag_source_t source,uint32_t code,hmi_diag_severity_t severity,const int32_t *detail)
 {
@@ -128,6 +135,7 @@ static void diagnostics_task(void *context)
 static bool create_ui(void *context)
 {
     (void)context;
+    (void)hmi_dcore_checkpoint(core,HMI_DID_SYS_UI_CREATE_BEGIN);
     ESP_LOGI("hmi","Create product UI");
 #if CONFIG_HMI_DEVELOPMENT_SIMULATOR
     const bool created=product_ui_create(monotonic_ms,bench_config);
@@ -136,6 +144,7 @@ static bool create_ui(void *context)
 #else
     const bool created=product_ui_create(monotonic_ms,NULL);
 #endif
+    if(created)(void)hmi_dcore_checkpoint(core,HMI_DID_SYS_UI_CREATE_DONE);
     if(created)ESP_LOGI("hmi","Product UI created");
     else ESP_LOGE("hmi","Product UI creation failed");
     return created;
@@ -146,6 +155,7 @@ void system_manager_start(void)
     diag=diagnostics_global();
     core=diagnostic_core_global();
     (void)hmi_dcore_checkpoint(core,HMI_DID_SYS_STARTUP_BEGIN);
+    hmi_startup_trace_install(trace_to_core,NULL);
     status.system=HMI_COMPONENT_STARTING;
     status.registry=HMI_COMPONENT_STARTING;status.configuration=HMI_COMPONENT_STARTING;
     status.graphics=HMI_COMPONENT_STARTING;status.communication=HMI_COMPONENT_STARTING;

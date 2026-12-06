@@ -5,6 +5,7 @@
  */
 
 #include "waveshare_rgb_lcd_port.h"
+#include "hmi_startup_trace.h"
 
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_touch_gt911.h"
@@ -66,20 +67,25 @@ static esp_err_t waveshare_esp32_s3_touch_reset(void)
 {
     uint8_t write_buf = 0x2C;
 
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_RESET_CH422G);
     ESP_LOGI(TAG, "Touch reset: configure CH422G output");
     ESP_ERROR_CHECK(ch422g_init_for_output());
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_RESET_GPIO);
     ESP_LOGI(TAG, "Touch reset: configure reset GPIO");
     ESP_ERROR_CHECK(touch_reset_gpio_init());
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_RESET_ASSERT);
     ESP_LOGI(TAG, "Touch reset: assert reset (USB routing may change)");
     ESP_ERROR_CHECK(i2c_master_write_to_device(I2C_MASTER_NUM, 0x38, &write_buf, 1, I2C_MASTER_TIMEOUT_MS / portTICK_PERIOD_MS));
     ESP_LOGI(TAG, "Touch reset: asserted");
     esp_rom_delay_us(100 * 1000);
     gpio_set_level(EXAMPLE_TOUCH_RESET_GPIO, 0);
     esp_rom_delay_us(100 * 1000);
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_RESET_RELEASE);
     ESP_LOGI(TAG, "Touch reset: release reset");
     write_buf = 0x2E;
     ESP_ERROR_CHECK(i2c_master_write_to_device(I2C_MASTER_NUM, 0x38, &write_buf, 1, I2C_MASTER_TIMEOUT_MS / portTICK_PERIOD_MS));
     esp_rom_delay_us(200 * 1000);
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_RESET_COMPLETE);
     ESP_LOGI(TAG, "Touch reset: complete");
     return ESP_OK;
 }
@@ -90,6 +96,7 @@ esp_err_t waveshare_rgb_lcd_backlight_on(void)
 {
     uint8_t write_buf = 0x1E;
 
+    hmi_startup_trace(HMI_TRACE_BSP_BACKLIGHT_ENABLE);
     ESP_ERROR_CHECK(i2c_master_init_if_needed());
     ESP_ERROR_CHECK(ch422g_init_for_output());
     return i2c_master_write_to_device(I2C_MASTER_NUM, 0x38, &write_buf, 1, I2C_MASTER_TIMEOUT_MS / portTICK_PERIOD_MS);
@@ -109,6 +116,7 @@ esp_err_t waveshare_esp32_s3_rgb_lcd_init(esp_lv_adapter_tear_avoid_mode_t tear_
 
     const uint8_t num_fbs = esp_lv_adapter_get_required_frame_buffer_count(tear_mode, rotation);
 
+    hmi_startup_trace(HMI_TRACE_BSP_PANEL_DRIVER_INSTALL);
     ESP_LOGI(TAG, "Install RGB LCD panel driver");
     esp_lcd_rgb_panel_config_t panel_config = {
         .clk_src = LCD_CLK_SRC_DEFAULT,
@@ -161,22 +169,28 @@ esp_err_t waveshare_esp32_s3_rgb_lcd_init(esp_lv_adapter_tear_avoid_mode_t tear_
     };
 
     ESP_ERROR_CHECK(esp_lcd_new_rgb_panel(&panel_config, panel_handle));
+    hmi_startup_trace(HMI_TRACE_BSP_PANEL_INIT);
     ESP_LOGI(TAG, "Initialize RGB LCD panel");
     ESP_ERROR_CHECK(esp_lcd_panel_init(*panel_handle));
+    hmi_startup_trace(HMI_TRACE_BSP_PANEL_READY);
     ESP_LOGI(TAG, "RGB LCD panel initialized");
 
 #if CONFIG_EXAMPLE_LCD_TOUCH_CONTROLLER_GT911
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_I2C_INIT);
     ESP_LOGI(TAG, "Initialize touch I2C master");
     ESP_ERROR_CHECK(i2c_master_init_if_needed());
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_I2C_READY);
     ESP_LOGI(TAG, "Touch I2C master ready");
     ESP_ERROR_CHECK(waveshare_esp32_s3_touch_reset());
 
     esp_lcd_panel_io_handle_t tp_io_handle = NULL;
     esp_lcd_panel_io_i2c_config_t tp_io_config = ESP_LCD_TOUCH_IO_I2C_GT911_CONFIG();
     tp_io_config.scl_speed_hz = 0;
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_PANEL_IO);
     ESP_LOGI(TAG, "Initialize I2C panel IO");
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c((esp_lcd_i2c_bus_handle_t)I2C_MASTER_NUM, &tp_io_config, &tp_io_handle));
 
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_CONTROLLER_INIT);
     ESP_LOGI(TAG, "Initialize touch controller GT911");
     const esp_lcd_touch_config_t tp_cfg = {
         .x_max = EXAMPLE_LCD_H_RES,
@@ -194,6 +208,7 @@ esp_err_t waveshare_esp32_s3_rgb_lcd_init(esp_lv_adapter_tear_avoid_mode_t tear_
         },
     };
     ESP_ERROR_CHECK(esp_lcd_touch_new_i2c_gt911(tp_io_handle, &tp_cfg, touch_handle));
+    hmi_startup_trace(HMI_TRACE_BSP_TOUCH_READY);
     ESP_LOGI(TAG, "Touch controller initialized");
 #endif
 
